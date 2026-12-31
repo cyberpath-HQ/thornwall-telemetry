@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Bump-only SemVer release manifest. Counters are monotonically increasing.
+schema = 1
+
+[[component]]
+id = "telemetry"
+kind = "server"
+path = "server"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha-"
+
+[[package]]
+name = "thornwall-telemetry"
+path = "server/Cargo.toml"
+version = "0.1.0"

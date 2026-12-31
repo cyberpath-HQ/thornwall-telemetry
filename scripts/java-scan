@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Reject Java/JVM artifacts and build tooling anywhere in the repository.
+set -euo pipefail
+found=0
+while IFS= read -r -d '' file; do
+  lower="${file,,}"
+  case "$lower" in
+    *.jar|*.war|*.ear|*.class|*.jmod|*/pom.xml|*/build.gradle|*/build.gradle.kts|*/settings.gradle|*/settings.gradle.kts|*/gradlew|*/gradlew.bat|*/mvnw|*/mvnw.cmd)
+      echo "forbidden Java artifact or build file: $file" >&2
+      found=1
+      ;;
+  esac
+done < <(find . \( -path ./.git -o -path ./target -o -path ./node_modules -o -path ./dist \) -prune -o -type f -print0)
+if [ "$found" -eq 0 ]; then
+  echo "java-scan: no Java/JVM artifacts found"
+fi
+exit "$found"

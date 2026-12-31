@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Validate branch names against the Thornwall branch model.
+# Allowed: alpha-<major>.x, beta-<major>.x and production <major>.x.
+# Rejected: main, master and any branch carrying minor or patch components.
+set -euo pipefail
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: validate-branches <branch> [<branch> ...]" >&2
+  exit 2
+fi
+
+status=0
+for name in "$@"; do
+  if [ "$name" = "main" ] || [ "$name" = "master" ]; then
+    echo "forbidden branch name (main and master are not allowed): $name" >&2
+    status=1
+    continue
+  fi
+  if [[ "$name" =~ ^(alpha|beta)-[0-9]+\.x$ ]]; then
+    continue
+  fi
+  if [[ "$name" =~ ^[0-9]+\.x$ ]]; then
+    continue
+  fi
+  if [[ "$name" =~ ^(alpha|beta)-[0-9]+\.[0-9]+(\.[0-9]+)?(\.x)?$ ]]; then
+    echo "forbidden branch name (minor and patch components are not allowed): $name" >&2
+    status=1
+    continue
+  fi
+  echo "invalid branch name (expected alpha-<major>.x, beta-<major>.x or <major>.x): $name" >&2
+  status=1
+done
+exit "$status"

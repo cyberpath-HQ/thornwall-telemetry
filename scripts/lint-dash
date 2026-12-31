@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Fail when any tracked text file contains a Unicode dash character.
+set -euo pipefail
+python3 - "$@" <<'PY'
+import subprocess
+import sys
+from pathlib import Path
+
+dash_codepoints = {
+    0x00AD, 0x058A, 0x05BE, 0x1400, 0x1806, 0x2010, 0x2011, 0x2012,
+    0x2013, 0x2014, 0x2015, 0x2212, 0x2E17, 0x2E1A, 0x2E3A, 0x2E3B,
+    0x2E40, 0x301C, 0x3030, 0x30A0, 0xFE31, 0xFE32, 0xFE58, 0xFE63,
+    0xFF0D,
+}
+args = sys.argv[1:]
+if args:
+    files = [Path(a) for a in args]
+else:
+    tracked = subprocess.check_output(["git", "ls-files"], text=True)
+    files = [Path(line) for line in tracked.splitlines() if line]
+errors = []
+for path in files:
+    if not path.is_file():
+        continue
+    data = path.read_bytes()
+    if b"\x00" in data:
+        continue
+    text = data.decode("utf-8", errors="replace")
+    for number, line in enumerate(text.splitlines(), start=1):
+        for char in line:
+            if ord(char) in dash_codepoints:
+                errors.append(f"{path}:{number}: unicode dash U+{ord(char):04X}")
+if errors:
+    for error in errors:
+        print(error, file=sys.stderr)
+    raise SystemExit(1)
+print(f"lint-dash: scanned {len(files)} files, no unicode dashes found")
+PY

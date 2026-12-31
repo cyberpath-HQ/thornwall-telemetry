@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Verify that every source file carries the expected SPDX identifier.
+set -euo pipefail
+expected="${SPDX_ID:-Apache-2.0}"
+python3 - "$expected" <<'PY'
+import subprocess
+import sys
+from pathlib import Path
+
+expected = sys.argv[1]
+suffixes = {".rs", ".toml", ".sh", ".py", ".js", ".mjs", ".ts", ".tsx", ".astro", ".css", ".yml", ".yaml"}
+skip_names = {"Cargo.lock", "package-lock.json", "bun.lock"}
+tracked = subprocess.check_output(["git", "ls-files"], text=True)
+missing = []
+checked = 0
+for line in tracked.splitlines():
+    path = Path(line)
+    if path.name in skip_names or path.suffix not in suffixes:
+        continue
+    if not path.is_file():
+        continue
+    checked += 1
+    head = path.read_text(encoding="utf-8", errors="replace")[:400]
+    if f"SPDX-License-Identifier: {expected}" not in head:
+        missing.append(str(path))
+if missing:
+    for item in missing:
+        print(f"missing SPDX header: {item}", file=sys.stderr)
+    raise SystemExit(1)
+print(f"check-spdx: verified {checked} source files")
+PY

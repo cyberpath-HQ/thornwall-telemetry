@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+[toolchain]
+channel = "nightly-2026-12-31"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
