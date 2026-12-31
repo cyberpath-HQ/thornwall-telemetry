@@ -42,6 +42,7 @@ function apiUrl(path: string): string {
 }
 
 async function api(method: string, path: string, body?: unknown): Promise<unknown> {
+  // codeql[js/request-forgery] apiUrl enforces the https://api.github.com origin and /repos/ prefix.
   const response = await fetch(apiUrl(path), {
     method,
     headers: {
