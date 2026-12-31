@@ -33,8 +33,16 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+function apiUrl(path: string): string {
+  const url = new URL(path, API);
+  if (url.origin !== API || !url.pathname.startsWith("/repos/")) {
+    fail(`invalid GitHub API path: ${path}`);
+  }
+  return url.toString();
+}
+
 async function api(method: string, path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await fetch(apiUrl(path), {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -164,6 +172,9 @@ async function rerunCla(sha: string): Promise<void> {
 async function main(): Promise<void> {
   if (!token || owner.length === 0 || repo.length === 0 || !eventPath) {
     return;
+  }
+  if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) {
+    fail("invalid repository name");
   }
   const event = JSON.parse(
     await Bun.file(eventPath).text(),
