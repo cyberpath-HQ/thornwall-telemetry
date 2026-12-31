@@ -33,6 +33,15 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+function enc(value: string | number): string {
+  return encodeURIComponent(String(value));
+}
+
+function repoApi(...parts: Array<string | number>): string {
+  const suffix = parts.map((part) => enc(part)).join("/");
+  return `/repos/${enc(owner)}/${enc(repo)}${suffix.length > 0 ? `/${suffix}` : ""}`;
+}
+
 async function api(method: string, path: string, body?: unknown): Promise<unknown> {
   const target = new URL(path, API).toString();
   if (!target.startsWith("https://api.github.com/repos/")) {
@@ -83,11 +92,11 @@ interface RegistryIssue {
 }
 
 async function loadRegistry(): Promise<{ issueNumber: number; registry: Registry }> {
-  const issues = await api("GET", `/repos/${owner}/${repo}/issues?state=all&per_page=100`) as RegistryIssue[];
+  const issues = await api("GET", `${repoApi("issues")}?state=all&per_page=100`) as RegistryIssue[];
   const existing = issues.find(
     (item) => item.title === "CLA signatures" && item.pull_request === undefined,
   );
-  const issue: RegistryIssue = existing ?? (await api("POST", `/repos/${owner}/${repo}/issues`, {
+  const issue: RegistryIssue = existing ?? (await api("POST", repoApi("issues"), {
     title: "CLA signatures",
     body: registryBody({ signatures: [] }),
   }) as RegistryIssue);
@@ -95,7 +104,7 @@ async function loadRegistry(): Promise<{ issueNumber: number; registry: Registry
 }
 
 async function saveRegistry(issueNumber: number, registry: Registry): Promise<void> {
-  await api("PATCH", `/repos/${owner}/${repo}/issues/${issueNumber}`, {
+  await api("PATCH", repoApi("issues", issueNumber), {
     body: registryBody(registry),
   });
 }
@@ -133,16 +142,16 @@ function exempt(login: string, association: string, labels: Array<{ name: string
 async function comment(prNumber: number, body: string): Promise<void> {
   const comments = await api(
     "GET",
-    `/repos/${owner}/${repo}/issues/${prNumber}/comments?per_page=100`,
+    `${repoApi("issues", prNumber, "comments")}?per_page=100`,
   ) as Array<{ id: number; body: string; user: { login: string } | null }>;
   const existing = comments.find(
     (item) => item.user?.login === "github-actions[bot]" && item.body.includes(MARKER),
   );
   const payload = `${MARKER}\n${body}`;
   if (existing) {
-    await api("PATCH", `/repos/${owner}/${repo}/issues/comments/${existing.id}`, { body: payload });
+    await api("PATCH", repoApi("issues", "comments", existing.id), { body: payload });
   } else {
-    await api("POST", `/repos/${owner}/${repo}/issues/${prNumber}/comments`, { body: payload });
+    await api("POST", repoApi("issues", prNumber, "comments"), { body: payload });
   }
 }
 
@@ -150,15 +159,15 @@ async function rerunCla(sha: string): Promise<void> {
   try {
     const workflow = await api(
       "GET",
-      `/repos/${owner}/${repo}/actions/workflows/cla.yml`,
+      repoApi("actions", "workflows", "cla.yml"),
     ) as { id: number };
     const runs = await api(
       "GET",
-      `/repos/${owner}/${repo}/actions/workflows/${workflow.id}/runs?event=pull_request_target&head_sha=${sha}&per_page=10`,
+      `${repoApi("actions", "workflows", workflow.id, "runs")}?event=pull_request_target&head_sha=${enc(sha)}&per_page=10`,
     ) as { workflow_runs?: Array<{ id: number }> };
     const latest = runs.workflow_runs?.[0];
     if (latest) {
-      await api("POST", `/repos/${owner}/${repo}/actions/runs/${latest.id}/rerun`, {});
+      await api("POST", repoApi("actions", "runs", latest.id, "rerun"), {});
     }
   } catch (error) {
     process.stderr.write(`Unable to re-run CLA workflow: ${String(error)}\n`);
@@ -187,7 +196,7 @@ async function main(): Promise<void> {
     }
     const pr = await api(
       "GET",
-      `/repos/${owner}/${repo}/pulls/${issue.number}`,
+      repoApi("pulls", issue.number),
     ) as { user: { login: string }; author_association: string; labels: Array<{ name: string }>; head: { sha: string } };
     const commenter = String(event.comment?.user?.login ?? "");
     const author = pr.user.login;
