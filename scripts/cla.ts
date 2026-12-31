@@ -34,15 +34,14 @@ function fail(message: string): never {
 }
 
 function apiUrl(path: string): string {
-  const url = new URL(path, API);
-  if (url.origin !== API || !url.pathname.startsWith("/repos/")) {
+  const target = new URL(path, API).toString();
+  if (!target.startsWith("https://api.github.com/repos/")) {
     fail(`invalid GitHub API path: ${path}`);
   }
-  return url.toString();
+  return target;
 }
 
 async function api(method: string, path: string, body?: unknown): Promise<unknown> {
-  // codeql[js/request-forgery] apiUrl enforces the https://api.github.com origin and /repos/ prefix.
   const response = await fetch(apiUrl(path), {
     method,
     headers: {
