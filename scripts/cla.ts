@@ -33,16 +33,12 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function apiUrl(path: string): string {
+async function api(method: string, path: string, body?: unknown): Promise<unknown> {
   const target = new URL(path, API).toString();
   if (!target.startsWith("https://api.github.com/repos/")) {
     fail(`invalid GitHub API path: ${path}`);
   }
-  return target;
-}
-
-async function api(method: string, path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(apiUrl(path), {
+  const response = await fetch(target, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
