@@ -71,20 +71,22 @@ function parseRegistry(body: string): Registry {
   return { signatures: Array.isArray(parsed.signatures) ? parsed.signatures : [] };
 }
 
+interface RegistryIssue {
+  number: number;
+  title: string;
+  body: string | null;
+  pull_request?: unknown;
+}
+
 async function loadRegistry(): Promise<{ issueNumber: number; registry: Registry }> {
-  const issues = await api("GET", `/repos/${owner}/${repo}/issues?state=all&per_page=100`) as Array<{
-    number: number;
-    title: string;
-    body: string | null;
-    pull_request?: unknown;
-  }>;
-  let issue = issues.find((item) => item.title === "CLA signatures" && item.pull_request === undefined);
-  if (!issue) {
-    issue = await api("POST", `/repos/${owner}/${repo}/issues`, {
-      title: "CLA signatures",
-      body: registryBody({ signatures: [] }),
-    }) as typeof issue;
-  }
+  const issues = await api("GET", `/repos/${owner}/${repo}/issues?state=all&per_page=100`) as RegistryIssue[];
+  const existing = issues.find(
+    (item) => item.title === "CLA signatures" && item.pull_request === undefined,
+  );
+  const issue: RegistryIssue = existing ?? (await api("POST", `/repos/${owner}/${repo}/issues`, {
+    title: "CLA signatures",
+    body: registryBody({ signatures: [] }),
+  }) as RegistryIssue);
   return { issueNumber: issue.number, registry: parseRegistry(issue.body ?? "") };
 }
 
@@ -246,3 +248,5 @@ async function main(): Promise<void> {
 }
 
 await main();
+
+export {};
